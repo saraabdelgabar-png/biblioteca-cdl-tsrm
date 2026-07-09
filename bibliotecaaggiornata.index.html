@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Bibliotecario TSRM</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f8f9fa; color: #333; margin: 0; padding: 15px; }
+        .container { max-width: 1000px; margin: 0 auto; background: transparent; }
+        
+        /* Titolo e Header */
+        .header-container { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #005f73; padding-bottom: 15px; margin-bottom: 20px; }
+        h1 { color: #005f73; margin: 0; font-size: 24px; font-weight: bold; }
+        
+        /* Cerca e Filtri */
+        .search-box { width: 100%; padding: 12px 15px; font-size: 15px; border: 1px solid #cccccc; border-radius: 8px; box-sizing: border-box; margin-bottom: 20px; background-color: #fff; }
+        .filters { margin-bottom: 25px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .filter-btn { background: #e9d8a6; border: none; padding: 8px 18px; border-radius: 20px; cursor: pointer; font-weight: 500; font-size: 14px; color: #333; transition: all 0.2s; }
+        .filter-btn.active { background: #005f73; color: white; }
+        
+        /* Schede dei Libri */
+        .book-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 16px; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+        .book-title { font-weight: bold; font-size: 17px; color: #005f73; margin-bottom: 8px; padding-right: 120px; line-height: 1.3; }
+        .book-details { font-size: 14px; color: #4a5568; line-height: 1.5; }
+        .book-details strong { color: #333; }
+        
+        /* Badge Stato */
+        .status { position: absolute; top: 20px; right: 20px; padding: 4px 14px; border-radius: 15px; font-size: 13px; font-weight: bold; text-align: center; }
+        .status.available { background-color: #d8f3dc; color: #1b4332; }
+        .status.borrowed { background-color: #ffccd5; color: #c9184a; }
+        
+        /* Pulsanti e Azioni */
+        .action-btn { background: #005f73; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: bold; margin-top: 12px; transition: background 0.2s; margin-right: 5px; }
+        .action-btn:hover { background: #004d5e; }
+        .action-btn.return { background: #9b2226; }
+        .action-btn.return:hover { background: #7a1a1c; }
+        .action-btn.edit-btn { background: #f4a261; color: white; }
+        .action-btn.edit-btn:hover { background: #e76f51; }
+        
+        /* PANNELLO DI GESTIONE A TUTTA PAGINA */
+        .tutor-fullscreen-panel { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #e6f4f1; z-index: 9990; display: none; overflow-y: auto; padding: 30px 15px; box-sizing: border-box; }
+        .tutor-content-wrap { max-width: 800px; margin: 0 auto; }
+        .tutor-box { background: white; padding: 22px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+        .close-fullscreen-btn { background: #9b2226; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; float: right; font-size: 14px; }
+        
+        .tutor-toggle { cursor: pointer; background: #005f73; color: white; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: bold; display: none; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 5px; color: #444; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-family: inherit; font-size: 14px; }
+        
+        /* Elenco Categorie */
+        .materia-tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .materia-tag { background: #eee; padding: 6px 12px; border-radius: 4px; font-size: 12px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+        .materia-tag span { cursor: pointer; color: #9b2226; font-weight: bold; }
+
+        /* Schermata di Login */
+        #loginGate { position: fixed; top:0; left:0; width:100%; height:100%; background:#005f73; display:flex; justify-content:center; align-items:center; z-index:9999; }
+        .login-box { background: white; padding: 35px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); text-align: center; max-width: 380px; width: 100%; margin: 15px; }
+        .login-box h2 { color: #005f73; margin-top: 0; font-size: 22px; margin-bottom: 15px; }
+        .login-box input { width: 100%; padding: 12px; margin: 10px 0 15px 0; border: 2px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; font-size: 16px; text-align: center; }
+        
+        .gate-btn { border: none; padding: 14px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; font-size: 15px; transition: all 0.2s; margin-bottom: 12px; }
+        .gate-btn.student-btn { background: #94d2bd; color: #1b4332; }
+        .gate-btn.student-btn:hover { background: #72c2a9; }
+        .gate-btn.admin-choice-btn { background: #e9d8a6; color: #333; }
+        .gate-btn.admin-choice-btn:hover { background: #dfc887; }
+        .gate-btn.admin-login-btn { background: #005f73; color: white; }
+        .gate-btn.admin-login-btn:hover { background: #004d5e; }
+
+        /* Finestra Modale */
+        .modal-bg { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.4); display:none; justify-content:center; align-items:center; z-index:10000; }
+        .modal-box { background: white; padding: 25px; border-radius: 12px; max-width: 360px; width:100%; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+        .modal-box h3 { margin-top:0; color: #005f73; font-size: 18px; }
+        .or-divider { text-align: center; margin: 8px 0; font-size: 12px; color: #888; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="loanModal" class="modal-bg">
+        <div class="modal-box">
+            <h3>Registra Scadenza Prestito</h3>
+            <div class="form-group">
+                <label>Seleziona Studente da elenco</label>
+                <select id="loanStudentSelect" onchange="sincronizzaInputStudente()"></select>
+            </div>
+            <div class="or-divider">- OPPURE SCRIVI MANUALE -</div>
+            <div class="form-group">
+                <label>Nome Studente / Note Libere</label>
+                <input type="text" id="loanStudentInput" placeholder="Es: Mario Rossi">
+            </div>
+            <div class="form-group">
+                <label>Data di Rientro Prevista</label>
+                <input type="date" id="loanReturnDate">
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <button class="action-btn" style="margin-top:0; width:50%; background:#94d2bd; color:#1b4332;" onclick="confermaPrestito()">Conferma</button>
+                <button class="action-btn return" style="margin-top:0; width:50%;" onclick="chiudiModal()">Annulla</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loginGate">
+        <div class="login-box" id="boxSceltaIniziale">
+            <h2>Biblioteca CdL TSRM</h2>
+            <p style="font-size: 14px; color: #666; line-height: 1.4; margin-bottom: 25px;">Seleziona la tua modalità di accesso al sistema:</p>
+            <button class="gate-btn student-btn" onclick="loginComeStudente()">Accesso Studente<br><span style="font-size:11px; font-weight:normal;">(Consultazione Libera)</span></button>
+            <button class="gate-btn admin-choice-btn" onclick="mostraFormAdmin()">Accesso Personale Universitario<br><span style="font-size:11px; font-weight:normal;">(Gestione e Modifiche)</span></button>
+        </div>
+
+        <div class="login-box" id="boxFormAdmin" style="display: none;">
+            <h2>Accesso Amministratore</h2>
+            <p style="font-size: 13px; color: #666; margin-bottom: 15px;">Inserisci la password riservata al Corso di Laurea:</p>
+            <input type="password" id="passInput" placeholder="Password Admin" onkeydown="if(event.key === 'Enter') checkAdminLogin()">
+            <button class="gate-btn admin-login-btn" onclick="checkAdminLogin()">Verifica Password</button>
+            
+            <div style="margin-top: 10px; margin-bottom: 15px;">
+                <a href="#" onclick="recuperaPasswordAllerta()" style="color: #9b2226; font-size: 13px; text-decoration: none; font-weight: 500;">Password dimenticata?</a>
+            </div>
+            <a href="#" onclick="tornaAllaScelta()" style="color: #005f73; font-size: 13px; text-decoration: none; font-weight: 500;">← Torna indietro</a>
+        </div>
+    </div>
+
+    <div class="container" id="mainContent" style="display: none;">
+        <div class="header-container">
+            <h1>Biblioteca CdL Tecniche di Radiologia</h1>
+            <div class="tutor-toggle" onclick="toggleTutor()">Accesso Gestione Biblioteca</div>
+        </div>
+        
+        <input type="text" id="searchBar" class="search-box" placeholder="Cerca per titolo, autore, editore o categoria..." onkeyup="searchBooks()">
+        
+        <div class="filters" id="filtersContainer"></div>
+
+        <div id="booksList"></div>
+    </div>
+
+    <div id="tutorFullscreenPanel" class="tutor-fullscreen-panel">
+        <div class="tutor-content-wrap">
+            <button class="close-fullscreen-btn" onclick="toggleTutor()">Chiudi Gestione X</button>
+            <h2 style="margin-top:0; color:#005f73; border-bottom: 2px solid #005f73; padding-bottom: 10px; margin-bottom: 25px;">Pannello di Gestione Generale Biblioteca</h2>
+            
+            <div class="tutor-box">
+                <h3 id="formLibroTitle" style="margin-top:0; color:#333;">Aggiungi un Nuovo Testo</h3>
+                <input type="hidden" id="editBookId" value="">
+                <div class="form-group"><label>Titolo</label><input type="text" id="newTitolo"></div>
+                <div class="form-group"><label>Autore / Curatore</label><input type="text" id="newAutore"></div>
+                <div class="form-group">
+                    <label>Categoria di riferimento</label>
+                    <select id="newMateria"></select>
+                </div>
+                <div class="form-group"><label>Casa Editrice</label><input type="text" id="newEditore"></div>
+                <div class="form-group"><label>Anno di Pubblicazione</label><input type="number" id="newAnno"></div>
+                <div class="form-group"><label>Edizione</label><input type="text" id="newEdizione"></div>
+                <button class="action-btn" id="btnSalvaLibro" onclick="addBook()" style="width: 100%; padding: 12px; font-size: 14px;">Inserisci nel Catalogo</button>
+                <button class="action-btn return" id="btnAnnullaModifica" onclick="annullaModificaLibro()" style="display:none; width: 100%; padding: 12px; margin-top: 5px; font-size: 14px;">Annulla Modifica Libro</button>
+            </div>
+
+            <div class="tutor-box">
+                <h3 style="margin-top:0; color:#333;">Gestione Categorie del Catalogo</h3>
+                <div class="form-group">
+                    <label>Inserisci il nome di una Nuova Categoria</label>
+                    <input type="text" id="inputNuovaMateria" placeholder="Es: Radioterapia, Risonanza Magnetica, Medicina Nucleare...">
+                </div>
+                <button class="action-btn" style="background:#94d2bd; color:#1b4332; width: 100%; padding: 12px; font-size: 14px; margin-top: 0;" onclick="aggiungiMateriaDinamica()">Aggiungi Nuova Categoria</button>
+                
+                <label style="display:block; font-size: 13px; font-weight: bold; color: #444; margin-top: 20px;">Categorie Attualmente Configurate (Fai click su ❌ per rimuoverla):</label>
+                <div class="materia-tag-list" id="listaMaterieConfig"></div>
+            </div>
+
+            <div class="tutor-box">
+                <h3 style="margin-top:0; color:#333;">Gestione Elenco Studenti Iscritti</h3>
+                <div class="form-group">
+                    <label>Seleziona l'Anno di Corso da modificare</label>
+                    <select id="selectAnnoGestione" onchange="caricaTestoStudentiArea()">
+                        <option value="1">1° Anno</option>
+                        <option value="2">2° Anno</option>
+                        <option value="3">3° Anno</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Lista Nomi Studenti (Inserisci un solo nome completo per riga)</label>
+                    <textarea id="textareaStudenti" rows="6" placeholder="Es:&#10;Rossi Mario&#10;Bianchi Giovanni"></textarea>
+                </div>
+                <button class="action-btn" style="background:#e9d8a6; color:#333; width: 100%; padding: 12px; font-size: 14px;" onclick="salvaStudentiDaArea()">Aggiorna Elenco Nomi</button>
+            </div>
+
+            <div class="tutor-box">
+                <h3 style="margin-top:0; color:#333;">Impostazioni di Sicurezza (Gestione Password)</h3>
+                <div class="form-group">
+                    <label>Nuova Password Amministratore</label>
+                    <input type="text" id="inputNuovaPassword" placeholder="Inserisci la nuova password desiderata">
+                </div>
+                <div class="form-group">
+                    <label>Indizio / Suggerimento per il recupero (In caso di password dimenticata)</label>
+                    <input type="text" id="inputIndizioPassword" placeholder="Es: Nome del vecchio coordinatore, o anno di fondazione...">
+                </div>
+                <button class="action-btn" style="background:#f4a261; color:white; width: 100%; padding: 12px; font-size: 14px; margin-top: 0;" onclick="salvaNuoveImpostazioniPassword()">Salva Nuove Impostazioni di Sicurezza</button>
+            </div>
+            
+            <button class="action-btn" onclick="exportCSV()" style="background:#0077b6; width: 100%; padding: 14px; font-size: 14px; margin-bottom: 40px; border-radius: 8px;">Scarica File Excel di Backup Generale (CSV)</button>
+        </div>
+    </div>
+
+    <script>
+        // Configurazione delle credenziali di Supabase caricate dinamicamente
+        const SUPABASE_URL = "https://felitamidiimtwrudwge.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_PUptAFL7DGyWk8sKVC9jxw_tBq_trP3";
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Variabili globali di stato dell'applicazione
+        let passwordAdminAttuale = "tutorradiologia";
+        let indizioPasswordAttuale = "La password standard iniziale fornita dal sistema.";
+        let materieSito = [];
+        let studentiSito = { "1": [], "2": [], "3": [] };
+        let books = [];
+        let currentFilter = 'Tutti';
+        let isTutor = false;
+        let userRole = 'none';
+        let activeBookId = null;
+
+        // Inizializzazione dati da Supabase alla prima esecuzione dell'applicazione
+        async function inizializzaApplicazione() {
+            try {
+                // Lettura della password e dell'indizio di sicurezza
+                const { data: impData } = await _supabase.from('impostazioni').select('*');
+                if (impData) {
+                    const passObj = impData.find(i => i.chiave === 'password_admin');
+                    const indObj = impData.find(i => i.chiave === 'indizio_password');
+                    if (passObj) passwordAdminAttuale = passObj.valore;
+                    if (indObj) indizioPasswordAttuale = indObj.valore;
+                }
+
+                // Lettura delle categorie del catalogo
+                const { data: catData } = await _supabase.from('categorie').select('nome');
+                if (catData) materieSito = catData.map(c => c.nome);
+
+                // Lettura degli studenti iscritti suddivisi per anno
+                const { data: studData } = await _supabase.from('studenti').select('*');
+                if (studData) {
+                    studentiSito = { "1": [], "2": [], "3": [] };
+                    studData.forEach(s => {
+                        if (studentiSito[s.anno]) studentiSito[s.anno].push(s.nome);
+                    });
+                }
+
+                // Lettura dell'elenco dei libri presenti nel catalogo
+                const { data: libData } = await _supabase.from('libri').select('*').order('id', { ascending: true });
+                if (libData) books = libData;
+
+            } catch (err) {
+                console.error("Errore durante il recupero dei dati da Supabase:", err);
+            }
+        }
+
+        function renderizzaComponentiMaterie() {
+            const filtersContainer = document.getElementById('filtersContainer');
+            filtersContainer.innerHTML = `<button class="filter-btn ${currentFilter === 'Tutti' ? 'active' : ''}" onclick="filterMateria('Tutti')">Tutti i testi</button>`;
+            
+            [...materieSito].sort().forEach(m => {
+                filtersContainer.innerHTML += `<button class="filter-btn ${currentFilter === m ? 'active' : ''}" onclick="filterMateria('${m}')">${m}</button>`;
+            });
+
+            const selectMateria = document.getElementById('newMateria');
+            selectMateria.innerHTML = '';
+            materieSito.forEach(m => {
+                let o = document.createElement('option');
+                o.value = m; o.textContent = m;
+                selectMateria.appendChild(o);
+            });
+
+            const configList = document.getElementById('listaMaterieConfig');
+            configList.innerHTML = '';
+            materieSito.forEach(m => {
+                configList.innerHTML += `<div class="materia-tag">${m} <span onclick="rimuoviMateriaDinamica('${m}')">❌</span></div>`;
+            });
+        }
+
+        async function aggiungiMateriaDinamica() {
+            const input = document.getElementById('inputNuovaMateria');
+            const nuovaMat = input.value.trim();
+            if(!nuovaMat) return;
+            if(materieSito.includes(nuovaMat)) { alert("Questa categoria esiste già!"); return; }
+            
+            // Inserimento sincrono nel cloud
+            await _supabase.from('categorie').insert([{ nome: nuovaMat }]);
+            
+            materieSito.push(nuovaMat);
+            input.value = '';
+            renderizzaComponentiMaterie();
+            renderBooks();
+        }
+
+        async function rimuoviMateriaDinamica(mat) {
+            if(confirm(`Sicuro di voler eliminare la categoria "${mat}"? I libri associati rimarranno conservati ma perderanno il filtro.`)) {
+                await _supabase.from('categorie').delete().eq('nome', mat);
+                materieSito = materieSito.filter(m => m !== mat);
+                if(currentFilter === mat) currentFilter = 'Tutti';
+                renderizzaComponentiMaterie();
+                renderBooks();
+            }
+        }
+
+        function popolaTendinaStudenti() {
+            const select = document.getElementById('loanStudentSelect');
+            select.innerHTML = '<option value="">-- Seleziona uno studente --</option>';
+            ["1", "2", "3"].forEach(anno => {
+                const group = document.createElement('optgroup');
+                group.label = anno + "° Anno";
+                let listaOrdinata = [...studentiSito[anno]].sort();
+                listaOrdinata.forEach(s => {
+                    if(s.trim() !== "") {
+                        let o = document.createElement('option');
+                        o.value = s.trim(); o.textContent = s.trim();
+                        group.appendChild(o);
+                    }
+                });
+                select.appendChild(group);
+            });
+        }
+
+        function caricaTestoStudentiArea() {
+            const anno = document.getElementById('selectAnnoGestione').value;
+            document.getElementById('textareaStudenti').value = studentiSito[anno].join('\n');
+        }
+
+        async function salvaStudentiDaArea() {
+            const anno = parseInt(document.getElementById('selectAnnoGestione').value);
+            const testo = document.getElementById('textareaStudenti').value;
+            const nuoviNomi = testo.split('\n').map(nome => nome.trim()).filter(nome => nome !== "");
+            
+            // Aggiorna sul cloud: rimuove i vecchi dell'anno selezionato e inserisce i nuovi
+            await _supabase.from('studenti').delete().eq('anno', anno);
+            if (nuoviNomi.length > 0) {
+                const payload = nuoviNomi.map(n => ({ anno: anno, nome: n }));
+                await _supabase.from('studenti').insert(payload);
+            }
+
+            studentiSito[anno.toString()] = nuoviNomi;
+            popolaTendinaStudenti();
+            alert("Elenco studenti del " + anno + "° Anno aggiornato sul Cloud con successo!");
+        }
+
+        function sincronizzaInputStudente() {
+            const selectVal = document.getElementById('loanStudentSelect').value;
+            if(selectVal) { document.getElementById('loanStudentInput').value = selectVal; }
+        }
+
+        function mostraFormAdmin() {
+            document.getElementById('boxSceltaIniziale').style.display = 'none';
+            document.getElementById('boxFormAdmin').style.display = 'block';
+            document.getElementById('passInput').focus();
+        }
+
+        function tornaAllaScelta() {
+            document.getElementById('boxFormAdmin').style.display = 'none';
+            document.getElementById('boxSceltaIniziale').style.display = 'block';
+            document.getElementById('passInput').value = '';
+        }
+
+        async function loginComeStudente() {
+            await inizializzaApplicazione();
+            userRole = 'student'; isTutor = false;
+            document.querySelector('.tutor-toggle').style.display = 'none';
+            document.getElementById('loginGate').style.display = 'none';
+            document.getElementById('mainContent').style.display = 'block';
+            renderizzaComponentiMaterie();
+            renderBooks();
+        }
+
+        async function checkAdminLogin() {
+            await inizializzaApplicazione();
+            const inputVal = document.getElementById('passInput').value;
+            if (inputVal === passwordAdminAttuale) {
+                userRole = 'admin';
+                document.querySelector('.tutor-toggle').style.display = 'block';
+                document.getElementById('loginGate').style.display = 'none';
+                document.getElementById('mainContent').style.display = 'block';
+                renderizzaComponentiMaterie();
+                renderBooks();
+                popolaTendinaStudenti();
+                caricaTestoStudentiArea();
+                
+                document.getElementById('inputNuovaPassword').value = passwordAdminAttuale;
+                document.getElementById('inputIndizioPassword').value = indizioPasswordAttuale;
+            } else {
+                alert("Password errata!");
+            }
+        }
+
+        function recuperaPasswordAllerta() {
+            // Sostituisci questo indirizzo email fittizio con quello reale del coordinatore del corso
+            const emailTutor = "coordinatore.tsrm@unibo.it"; 
+            
+            const oggetto = encodeURIComponent("Richiesta Reset Password - Biblioteca CdL TSRM");
+            const corpoEmail = encodeURIComponent("Gentile Tutor,\n\nrichiedo il reset o l'invio della password per accedere al Pannello di Gestione della Biblioteca TSRM in quanto è stata smarrita.\n\nCordiali saluti.");
+            
+            alert(`SISTEMA RECUPERO PASSWORD\n\nEcco l'indizio impostato: "${indizioPasswordAttuale}"\n\nSe l'indizio non ti aiuta, cliccando su OK si aprirà la tua applicazione email per richiederla direttamente al responsabile.`);
+            
+            // Reindirizzamento al client email locale precompilato
+            window.location.href = `mailto:${emailTutor}?subject=${oggetto}&body=${corpoEmail}`;
+        }
+
+        async function salvaNuoveImpostazioniPassword() {
+            const nuovaPass = document.getElementById('inputNuovaPassword').value.trim();
+            const nuovoIndizio = document.getElementById('inputIndizioPassword').value.trim();
+
+            if(!nuovaPass) { alert("La password non può essere vuota!"); return; }
+            if(!nuovoIndizio) { alert("Inserisci un indizio per aiutare a ricordare la password in futuro!"); return; }
+
+            // Aggiornamento persistente dei parametri sul database centrale Supabase
+            await _supabase.from('impostazioni').update({ valore: nuovaPass }).eq('chiave', 'password_admin');
+            await _supabase.from('impostazioni').update({ valore: nuovoIndizio }).eq('chiave', 'indizio_password');
+
+            passwordAdminAttuale = nuovaPass;
+            indizioPasswordAttuale = nuovoIndizio;
+
+            alert("Impostazioni di sicurezza aggiornate sul Cloud in tempo reale per tutti i dispositivi!");
+        }
+
+        function formattaData(dataStr) {
+            if(!dataStr) return "";
+            const parti = dataStr.split('-');
+            if(parti.length !== 3) return dataStr;
+            return `${parti[2]}/${parti[1]}/${parti[0]}`;
+        }
+
+        function renderBooks() {
+            const list = document.getElementById('booksList');
+            list.innerHTML = '';
+            const search = document.getElementById('searchBar').value.toLowerCase();
+            const oggi = new Date().toISOString().split('T')[0];
+
+            books.forEach(book => {
+                const matchSearch = book.titolo.toLowerCase().includes(search) || book.autore.toLowerCase().includes(search) || book.editore.toLowerCase().includes(search);
+                const matchFilter = currentFilter === 'Tutti' || book.materia === currentFilter;
+
+                if(matchSearch && matchFilter) {
+                    const card = document.createElement('div');
+                    card.className = 'book-card';
+                    const statusClass = book.stato === 'Disponibile' ? 'available' : 'borrowed';
+                    
+                    let tutorButtons = '';
+                    if(userRole === 'admin') {
+                        let prestitoTasto = book.stato === 'Disponibile' ? 
+                            `<button class="action-btn" onclick="apriModalPrestito(${book.id})">Segna in Prestito</button>` :
+                            `<button class="action-btn return" onclick="changeStatus(${book.id}, 'Disponibile')">Segna come Reso</button>`;
+                        
+                        tutorButtons = `
+                            <div style="margin-top:12px; border-top: 1px dashed #ccc; padding-top:10px;">
+                                ${prestitoTasto}
+                                <button class="action-btn edit-btn" onclick="avviaModificaLibro(${book.id})">✏️ Modifica Dati</button>
+                                <button class="action-btn return" onclick="eliminaLibro(${book.id})">🗑️ Elimina</button>
+                            </div>
+                        `;
+                    }
+
+                    let noteScadenzaHtml = '';
+                    if(book.stato === 'In Prestito' && book.scadenza) {
+                        const dataScadenzaLeggibile = formattaData(book.scadenza);
+                        if(book.scadenza < oggi) {
+                            noteScadenzaHtml = `<br><span style="color:#9b2226; font-weight: bold;">⚠️ SCADUTO IL: ${dataScadenzaLeggibile}</span>`;
+                        } else {
+                            noteScadenzaHtml = `<br><span style="color:#005f73;">📅 Rientro previsto: ${dataScadenzaLeggibile}</span>`;
+                        }
+                    }
+
+                    card.innerHTML = `
+                        <div class="status ${statusClass}">${book.stato}</div>
+                        <div class="book-title">${book.titolo}</div>
+                        <div class="book-details">
+                            <strong>Autore:</strong> ${book.autore}<br>
+                            <strong>Categoria:</strong> ${book.materia} | <strong>Editore:</strong> ${book.editore} (${book.anno})<br>
+                            <strong>Edizione:</strong> ${book.edizione}
+                            ${book.note ? '<br><span><strong>Studente:</strong> ' + book.note + '</span>' : ''}
+                            ${noteScadenzaHtml}
+                            ${tutorButtons}
+                        </div>
+                    `;
+                    list.appendChild(card);
+                }
+            });
+        }
+
+        function searchBooks() { renderBooks(); }
+
+        function filterMateria(materia) {
+            currentFilter = materia;
+            renderizzaComponentiMaterie();
+            renderBooks();
+        }
+
+        function toggleTutor() {
+            if(userRole !== 'admin') return;
+            isTutor = !isTutor;
+            
+            const fullscreenPanel = document.getElementById('tutorFullscreenPanel');
+            
+            if(isTutor) {
+                fullscreenPanel.style.display = 'block';
+                document.body.style.overflow = 'hidden'; 
+                caricaTestoStudentiArea();
+            } else {
+                fullscreenPanel.style.display = 'none';
+                document.body.style.overflow = 'auto'; 
+            }
+            document.querySelector('.tutor-toggle').innerText = isTutor ? "Chiudi Gestione Biblioteca" : "Accesso Gestione Biblioteca";
+            renderBooks();
+        }
+
+        function apriModalPrestito(id) {
+            activeBookId = id;
+            document.getElementById('loanStudentSelect').value = '';
+            document.getElementById('loanStudentInput').value = '';
+            document.getElementById('loanReturnDate').value = '';
+            document.getElementById('loanModal').style.display = 'flex';
+        }
+
+        function chiudiModal() {
+            document.getElementById('loanModal').style.display = 'none';
+            activeBookId = null;
+        }
+
+        async function confermaPrestito() {
+            const studente = document.getElementById('loanStudentInput').value;
+            const dataRientro = document.getElementById('loanReturnDate').value;
+            if(!studente) { alert("Inserisci lo studente!"); return; }
+            
+            const book = books.find(b => b.id === activeBookId);
+            if(book) {
+                book.stato = 'In Prestito'; book.note = studente; book.scadenza = dataRientro;
+                await _supabase.from('libri').update({ stato: 'In Prestito', note: studente, scadenza: dataRientro }).eq('id', activeBookId);
+                renderBooks();
+            }
+            chiudiModal();
+        }
+
+        async function changeStatus(id, nuovoStato) {
+            const book = books.find(b => b.id === id);
+            if(book) {
+                book.stato = nuovoStato; book.note = ""; book.scadenza = "";
+                await _supabase.from('libri').update({ stato: nuovoStato, note: "", scadenza: "" }).eq('id', id);
+                renderBooks();
+            }
+        }
+
+        async function addBook() {
+            const t = document.getElementById('newTitolo').value.trim();
+            const a = document.getElementById('newAutore').value.trim();
+            const m = document.getElementById('newMateria').value;
+            const e = document.getElementById('newEditore').value.trim();
+            const an = document.getElementById('newAnno').value.trim();
+            const ed = document.getElementById('newEdizione').value.trim();
+            const editId = document.getElementById('editBookId').value;
+
+            if(!t) { alert("Inserisci almeno il titolo!"); return; }
+
+            if(editId) {
+                const book = books.find(b => b.id == editId);
+                if(book) {
+                    book.titolo = t; book.autore = a; book.materia = m;
+                    book.editore = e; book.anno = an; book.edizione = ed;
+                    await _supabase.from('libri').update({ titolo: t, autore: a, materia: m, editore: e, anno: an, edizione: ed }).eq('id', editId);
+                    alert("Libro modificato nel Cloud!");
+                }
+                annullaModificaLibro();
+            } else {
+                const { data: insertData } = await _supabase.from('libri').insert([{
+                    titolo: t, autore: a, materia: m, editore: e, anno: an, edizione: ed, stato: "Disponibile", note: "", scadenza: ""
+                }]).select();
+                
+                if(insertData && insertData[0]) books.push(insertData[0]);
+                alert("Nuovo libro aggiunto al Cloud!");
+                svuotaFormLibro();
+            }
+            toggleTutor(); 
+        }
+
+        function avviaModificaLibro(id) {
+            const book = books.find(b => b.id === id);
+            if(book) {
+                document.getElementById('editBookId').value = book.id;
+                document.getElementById('newTitolo').value = book.titolo;
+                document.getElementById('newAutore').value = book.autore;
+                document.getElementById('newMateria').value = book.materia;
+                document.getElementById('newEditore').value = book.editore;
+                document.getElementById('newAnno').value = book.anno;
+                document.getElementById('newEdizione').value = book.edizione;
+                
+                document.getElementById('formLibroTitle').innerText = "✏️ Modifica il Testo";
+                document.getElementById('btnSalvaLibro').innerText = "Salva Modifiche";
+                document.getElementById('btnAnnullaModifica').style.display = "inline-block";
+                
+                if(!isTutor) toggleTutor();
+                document.getElementById('formLibroTitle').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function annullaModificaLibro() {
+            svuotaFormLibro();
+            document.getElementById('editBookId').value = "";
+            document.getElementById('formLibroTitle').innerText = "Aggiungi un Nuovo Testo";
+            document.getElementById('btnSalvaLibro').innerText = "Inserisci nel Catalogo";
+            document.getElementById('btnAnnullaModifica').style.display = "none";
+        }
+
+        function svuotaFormLibro() {
+            document.getElementById('newTitolo').value = '';
+            document.getElementById('newAutore').value = '';
+            document.getElementById('newEditore').value = '';
+            document.getElementById('newAnno').value = '';
+            document.getElementById('newEdizione').value = '';
+        }
+
+        async function eliminaLibro(id) {
+            const book = books.find(b => b.id === id);
+            if(book && confirm(`Sei sicuro di voler eliminare DEFINITIVAMENTE questo testo:\n"${book.titolo}"?`)) {
+                await _supabase.from('libri').delete().eq('id', id);
+                books = books.filter(b => b.id !== id);
+                if(document.getElementById('editBookId').value == id) { annullaModificaLibro(); }
+                renderBooks();
+            }
+        }
+
+        function exportCSV() {
+            let csv = "ID;Tipo;Titolo;Autore;Categoria;Editore;Anno;Edizione;Stato;Studente;Scadenza\n";
+            books.forEach(b => {
+                csv += `${b.id};Libro;"${b.titolo}";"${b.autore}";"${b.materia}";"${b.editore}";${b.anno};"${b.edizione}";"${b.stato}";"${b.note}";"${b.scadenza}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", "registro_biblioteca_completo.csv");
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
